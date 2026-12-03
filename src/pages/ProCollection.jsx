@@ -6,10 +6,11 @@ import {
   Search, Copy, Check, ShoppingBag, LogOut, ArrowRight, X, 
   Layers, Gem, Award, ShieldCheck, Eye, EyeOff, Store,
   PackageCheck, Maximize2, CheckCircle2, SlidersHorizontal,
-  Flame, RefreshCw, Play, Pause, Volume2, VolumeX
+  Flame, RefreshCw, Play, Pause, Volume2, VolumeX, LayoutGrid, ChevronDown
 } from 'lucide-react';
 import { useNotepad } from '../context/NotepadContext';
 import api, { getImageUrl } from '../utils/api';
+import ScreenshotProtection from '../components/ScreenshotProtection';
 import './ProCollection.css';
 
 // Elegant fallback SVG for jewellery images that fail to load
@@ -40,8 +41,9 @@ const ProCollection = () => {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState('newest');
-  const [viewMode, setViewMode] = useState('category'); // 'category' or 'grid'
+  const [viewMode, setViewMode] = useState('grid'); // 'category' or 'grid'
   const [onlyAvailableStock, setOnlyAvailableStock] = useState(false);
+  const [showCollections, setShowCollections] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
 
   // Settings & Ad Slides State
@@ -67,6 +69,21 @@ const ProCollection = () => {
   const [showWelcomeVideo, setShowWelcomeVideo] = useState(false);
   const [isVideoMuted, setIsVideoMuted] = useState(false);
   const welcomeVideoRef = useRef(null);
+  const productsSectionRef = useRef(null);
+
+  const handleCategorySelect = (categoryName) => {
+    setSelectedCategory(categoryName);
+    if (productsSectionRef.current) {
+      productsSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const handleViewModeChange = (mode) => {
+    setViewMode(mode);
+    if (selectedCategory !== 'all') {
+      setSelectedCategory('all');
+    }
+  };
 
   // Load initial settings and items
   useEffect(() => {
@@ -348,7 +365,7 @@ const ProCollection = () => {
       }
 
       if (match?._id) {
-        navigate(`/item/${match._id}`);
+        navigate(`/item/${match._id}`, { state: { fromPro: true } });
         return;
       }
       showToast(`Item SKU "${rawSku}" not found`);
@@ -550,9 +567,14 @@ const ProCollection = () => {
   // ─────────────────────────────────────────────────────────────
   // 2. RENDER WELCOME VIDEO INTRO (After Unlock Pro Catalog)
   // ─────────────────────────────────────────────────────────────
+  const proWatermarkLabel = jeweller
+    ? `${jeweller.shopName || jeweller.name || jeweller.jewellerId || 'VIP'} • THE THUSHI PRO`
+    : 'THE THUSHI • PRO PROTECTED';
+
   if (showWelcomeVideo && settings?.proWelcomeVideo) {
     return (
       <div className="pro-welcome-video-overlay">
+        <ScreenshotProtection active={true} watermarkLabel={proWatermarkLabel} />
         <div className="pro-welcome-video-topbar">
           <div className="pro-welcome-video-brand">
             {settings?.logo && (
@@ -622,6 +644,7 @@ const ProCollection = () => {
   // ─────────────────────────────────────────────────────────────
   return (
     <div className="pro-template-container">
+      <ScreenshotProtection active={true} watermarkLabel={proWatermarkLabel} />
       {/* Toast Notification */}
       <AnimatePresence>
         {toastMessage && (
@@ -881,53 +904,113 @@ const ProCollection = () => {
             <h2 className="pro-emerald-heading">Pro Jewellers Catalog</h2>
             <p className="pro-emerald-subheading">Handpicked exclusive creations available for retail partners.</p>
           </div>
+
+          <button
+            type="button"
+            className={`pro-collections-toggle-btn ${showCollections ? 'open' : ''}`}
+            onClick={() => setShowCollections(prev => !prev)}
+            aria-expanded={showCollections}
+          >
+            <Layers size={16} />
+            <span>{showCollections ? 'Hide Categories' : 'Show Categories'}</span>
+            {!showCollections && selectedCategory !== 'all' && (
+              <span className="pro-collections-active-pill">{selectedCategory}</span>
+            )}
+            <motion.span
+              className="pro-collections-chevron"
+              animate={{ rotate: showCollections ? 180 : 0 }}
+              transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <ChevronDown size={16} />
+            </motion.span>
+          </button>
         </div>
 
         {/* ─── CAPSULE CATEGORIES (Product Collections moved to top) ─── */}
-        <div className="pro-emerald-capsules-section">
-          <div className="pro-capsules-header">
-            <h3>Product Collections</h3>
-            <p>Explore handcrafted categories curated for authorized partners</p>
-          </div>
-
-          <div className="pro-capsules-row">
-            {/* "All" Capsule */}
-            <div 
-              className={`pro-capsule-item ${selectedCategory === 'all' ? 'active' : ''}`}
-              onClick={() => setSelectedCategory('all')}
+        <AnimatePresence initial={false}>
+          {showCollections && (
+            <motion.div
+              key="pro-collections-panel"
+              className="pro-emerald-capsules-collapse"
+              initial={{ height: 0, opacity: 0, y: -16 }}
+              animate={{
+                height: 'auto',
+                opacity: 1,
+                y: 0,
+                transition: {
+                  height: { duration: 0.75, ease: [0.22, 1, 0.36, 1] },
+                  opacity: { duration: 0.55, delay: 0.12 },
+                  y: { duration: 0.65, ease: [0.22, 1, 0.36, 1] }
+                }
+              }}
+              exit={{
+                height: 0,
+                opacity: 0,
+                y: -16,
+                transition: {
+                  height: { duration: 0.65, ease: [0.4, 0, 0.2, 1], delay: 0.1 },
+                  opacity: { duration: 0.45 },
+                  y: { duration: 0.5 }
+                }
+              }}
             >
-              <div className="pro-capsule-circle-icon">
-                <Sparkles size={24} />
-              </div>
-              <span className="pro-capsule-label">All Items</span>
-            </div>
-
-            {categories.map((cat, idx) => {
-              const catItem = items.find(i => i.category === cat.name && i.images && i.images[0]);
-              const catImg = catItem ? getImageUrl(catItem.images[0]) : null;
-
-              return (
-                <div 
-                  key={cat._id || idx}
-                  className={`pro-capsule-item ${selectedCategory === cat.name ? 'active' : ''}`}
-                  onClick={() => setSelectedCategory(cat.name)}
-                >
-                  <div className="pro-capsule-circle-icon">
-                    {catImg ? (
-                      <img src={catImg} alt={cat.name} />
-                    ) : (
-                      <Gem size={24} />
-                    )}
-                  </div>
-                  <span className="pro-capsule-label">{cat.name}</span>
+              <div className="pro-emerald-capsules-section">
+                <div className="pro-capsules-header">
+                  <h3>Product Collections</h3>
+                  <p>Explore handcrafted categories curated for authorized partners</p>
                 </div>
-              );
-            })}
-          </div>
-        </div>
+
+                <div className="pro-capsules-row">
+                  {/* "All" Capsule */}
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.85, y: 16 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                    className={`pro-capsule-item ${selectedCategory === 'all' ? 'active' : ''}`}
+                    onClick={() => handleCategorySelect('all')}
+                  >
+                    <div className="pro-capsule-circle-icon">
+                      <Sparkles size={24} />
+                    </div>
+                    <span className="pro-capsule-label">All Items</span>
+                  </motion.div>
+
+                  {categories.map((cat, idx) => {
+                    const catItem = items.find(i => i.category === cat.name && i.images && i.images[0]);
+                    const catImg = catItem ? getImageUrl(catItem.images[0]) : null;
+
+                    return (
+                      <motion.div
+                        key={cat._id || idx}
+                        initial={{ opacity: 0, scale: 0.85, y: 16 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        transition={{
+                          duration: 0.55,
+                          delay: Math.min((idx + 1) * 0.06, 0.45),
+                          ease: [0.22, 1, 0.36, 1]
+                        }}
+                        className={`pro-capsule-item ${selectedCategory === cat.name ? 'active' : ''}`}
+                        onClick={() => handleCategorySelect(cat.name)}
+                      >
+                        <div className="pro-capsule-circle-icon">
+                          {catImg ? (
+                            <img src={catImg} alt={cat.name} />
+                          ) : (
+                            <Gem size={24} />
+                          )}
+                        </div>
+                        <span className="pro-capsule-label">{cat.name}</span>
+                      </motion.div>
+                    );
+                  })}
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Filter & Search Bar */}
-        <div className="pro-emerald-controls-bar">
+        <div className="pro-emerald-controls-bar" ref={productsSectionRef}>
           <div className="pro-emerald-search-wrap">
             <Search size={18} className="search-icon" />
             <input 
@@ -957,6 +1040,28 @@ const ProCollection = () => {
                 <PackageCheck size={16} />
                 <span>Available Ready Stock</span>
               </span>
+            </button>
+          </div>
+
+          {/* View Mode Toggle: Category Wise vs Mixed */}
+          <div className="pro-view-mode-toggle" role="group" aria-label="Product display mode">
+            <button
+              type="button"
+              className={`pro-view-mode-btn ${viewMode === 'category' && selectedCategory === 'all' ? 'active' : ''}`}
+              onClick={() => handleViewModeChange('category')}
+              title="Show products grouped by category"
+            >
+              <Layers size={15} />
+              <span>Category Wise</span>
+            </button>
+            <button
+              type="button"
+              className={`pro-view-mode-btn ${viewMode === 'grid' && selectedCategory === 'all' ? 'active' : ''}`}
+              onClick={() => handleViewModeChange('grid')}
+              title="Show all products mixed together"
+            >
+              <LayoutGrid size={15} />
+              <span>Mixed</span>
             </button>
           </div>
 
@@ -1239,7 +1344,7 @@ const ArchJewelCard = ({
             )}
           </button>
           
-          <Link to={`/item/${item._id}`} className="pro-arch-view-link">
+          <Link to={`/item/${item._id}`} state={{ fromPro: true }} className="pro-arch-view-link">
             Details
           </Link>
         </div>

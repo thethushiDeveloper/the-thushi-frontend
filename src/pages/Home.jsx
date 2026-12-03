@@ -230,7 +230,6 @@ const JewelrySlider = ({ slides }) => {
 const Home = () => {
   const { addToNotepad } = useNotepad();
   const [featured, setFeatured] = useState([]);
-  const [allCategories, setAllCategories] = useState([]);
   const [settings, setSettings] = useState(null);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [showCallMenu, setShowCallMenu] = useState(false);
@@ -254,73 +253,12 @@ const Home = () => {
     setAddedId(item._id);
     setTimeout(() => setAddedId(null), 2000);
   };
-  const categorySliderRef = useRef(null);
-  const catAutoScrollRef = useRef(null);
-  const catDirectionRef = useRef(1); // 1 = right, -1 = left
-
-  // Auto-scroll the category strip back and forth
-  const startCatScroll = () => {
-    const slider = categorySliderRef.current;
-    if (!slider) return;
-    const SPEED = 1.2;
-    const step = () => {
-      if (!categorySliderRef.current) return;
-      categorySliderRef.current.scrollLeft += SPEED * catDirectionRef.current;
-      const maxScroll = categorySliderRef.current.scrollWidth - categorySliderRef.current.clientWidth;
-      if (categorySliderRef.current.scrollLeft >= maxScroll - 2) catDirectionRef.current = -1;
-      if (categorySliderRef.current.scrollLeft <= 2) catDirectionRef.current = 1;
-      catAutoScrollRef.current = requestAnimationFrame(step);
-    };
-    catAutoScrollRef.current = requestAnimationFrame(step);
-  };
-
-  useEffect(() => {
-    if (allCategories.length === 0) return;
-    // short delay to ensure DOM is painted
-    const timer = setTimeout(() => startCatScroll(), 300);
-    return () => {
-      clearTimeout(timer);
-      cancelAnimationFrame(catAutoScrollRef.current);
-    };
-  }, [allCategories]);
-
-  const pauseCatScroll = () => {
-    cancelAnimationFrame(catAutoScrollRef.current);
-    catAutoScrollRef.current = null;
-  };
-
-  const resumeCatScroll = () => {
-    if (!catAutoScrollRef.current) startCatScroll();
-  };
-
-  const scrollCatManual = (dir) => {
-    pauseCatScroll();
-    const slider = categorySliderRef.current;
-    if (!slider) return;
-    slider.scrollBy({ left: dir * 260, behavior: 'smooth' });
-    // resume auto-scroll after manual interaction
-    setTimeout(() => startCatScroll(), 1200);
-  };
 
   useEffect(() => {
     const fetchFeatured = async () => {
       try {
-        const { data: items } = await api.get('/items');
+        const { data: items } = await api.get('/items?isPro=false');
         setFeatured(items.slice(0, 6));
-        
-        try {
-          const { data: cats } = await api.get('/categories');
-          const categoryData = cats.map(cat => {
-             const foundItem = items.find(i => i.category === cat.name && i.images && i.images.length > 0);
-             return {
-               ...cat,
-               image: foundItem ? getImageUrl(foundItem.images[0]) : null
-             };
-          });
-          setAllCategories(categoryData);
-        } catch (e) {
-          console.error("Error fetching categories", e);
-        }
       } catch (error) {
         console.error('Error fetching featured items', error);
       }
@@ -394,47 +332,6 @@ const Home = () => {
             <div className="underline"></div>
           </div>
           <JewelrySlider slides={settings.jewelrySlides} />
-        </section>
-      )}
-
-      {/* ── Shop by Category ────────────────────────────────────── */}
-      {allCategories.length > 0 && (
-        <section className="categories-section">
-          <div className="section-title" style={{ marginBottom: '2rem' }}>
-            <h2>Shop by Category</h2>
-            <div className="underline"></div>
-          </div>
-          <div className="categories-slider-wrapper">
-            <button
-              className="cat-nav-btn cat-nav-btn--prev"
-              onClick={() => scrollCatManual(-1)}
-              aria-label="Scroll left"
-            >
-              <ChevronLeft size={24} />
-            </button>
-            <div
-              className="categories-slider"
-              ref={categorySliderRef}
-              onMouseEnter={pauseCatScroll}
-              onMouseLeave={resumeCatScroll}
-            >
-              {allCategories.map(cat => (
-                <Link to={`/catalog?category=${encodeURIComponent(cat.name)}`} key={cat._id} className="category-card">
-                  <div className="category-image-wrapper">
-                    <img src={cat.image} alt={`${cat.name} Jewellery Category`} className="category-image" loading="lazy" />
-                  </div>
-                  <h3 className="category-name">{cat.name}</h3>
-                </Link>
-              ))}
-            </div>
-            <button
-              className="cat-nav-btn cat-nav-btn--next"
-              onClick={() => scrollCatManual(1)}
-              aria-label="Scroll right"
-            >
-              <ChevronRight size={24} />
-            </button>
-          </div>
         </section>
       )}
 

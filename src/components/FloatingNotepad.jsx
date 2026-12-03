@@ -69,8 +69,8 @@ const FloatingNotepad = () => {
         message += `   • *Note:* ${item.description.trim()}\n`;
       }
       if (item.image) {
-        // Direct image URL for WhatsApp link preview and instant verification
-        message += `   • *Product Image:* ${item.image}\n`;
+        const shortLink = `${window.location.origin}/i/${encodeURIComponent(item.itemNo.toString().trim())}`;
+        message += `   • *Product Image:* ${shortLink}\n`;
       }
       message += `\n`;
     });

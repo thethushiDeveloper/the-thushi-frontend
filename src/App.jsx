@@ -8,6 +8,7 @@ import Home from './pages/Home';
 import Catalog from './pages/Catalog';
 import ProCollection from './pages/ProCollection';
 import ItemDetail from './pages/ItemDetail';
+import ItemImageRedirect from './pages/ItemImageRedirect';
 import About from './pages/About';
 import Login from './pages/admin/Login';
 import Dashboard from './pages/admin/Dashboard';
@@ -29,6 +30,7 @@ function App() {
               <Route path="/pro-collection" element={<ProCollection />} />
               <Route path="/about" element={<About />} />
               <Route path="/item/:id" element={<ItemDetail />} />
+              <Route path="/i/:id" element={<ItemImageRedirect />} />
               
               {/* Admin Routes */}
               <Route path="/admin/login" element={<Login />} />

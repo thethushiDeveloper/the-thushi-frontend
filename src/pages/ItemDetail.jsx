@@ -1,16 +1,20 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Phone, MessageCircle, ArrowLeft, X, Copy, Check, ShoppingBag } from 'lucide-react';
 import { useNotepad } from '../context/NotepadContext';
 import api, { getImageUrl } from '../utils/api';
+import ScreenshotProtection from '../components/ScreenshotProtection';
 import './ItemDetail.css';
 
 const ItemDetail = () => {
   const { addToNotepad } = useNotepad();
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const isFromPro = Boolean(location.state?.fromPro);
   const [item, setItem] = useState(null);
+  const [isProCategory, setIsProCategory] = useState(false);
   const [settings, setSettings] = useState({ phoneNumber: '', whatsappNumber: '' });
   const [mainImage, setMainImage] = useState('');
   const [isZoomed, setIsZoomed] = useState(false);
@@ -41,8 +45,17 @@ const ItemDetail = () => {
 
   const fetchItem = async () => {
     try {
-      const { data } = await api.get(`/items/${id}`);
+      const [{ data }, categoriesRes] = await Promise.all([
+        api.get(`/items/${id}`),
+        api.get('/categories?isPro=true').catch(() => ({ data: [] }))
+      ]);
       setItem(data);
+      if (data?.category && Array.isArray(categoriesRes?.data)) {
+        const matchesProCat = categoriesRes.data.some(
+          (cat) => cat.isPro && cat.name === data.category
+        );
+        setIsProCategory(matchesProCat);
+      }
       if (data.images && data.images.length > 0) {
         setMainImage(getImageUrl(data.images[0]));
       }
@@ -69,7 +82,23 @@ const ItemDetail = () => {
     }
   };
 
-  if (!item) return <div className="loading">Loading...</div>;
+  const isProProtected = isFromPro || Boolean(item?.isPro) || isProCategory;
+  let proWatermarkLabel = 'THE THUSHI • PRO PROTECTED';
+  try {
+    const storedJeweller = JSON.parse(localStorage.getItem('jewellerInfo') || 'null');
+    if (storedJeweller) {
+      proWatermarkLabel = `${storedJeweller.shopName || storedJeweller.name || storedJeweller.jewellerId || 'VIP'} • THE THUSHI PRO`;
+    }
+  } catch (_) {}
+
+  if (!item) {
+    return (
+      <>
+        <ScreenshotProtection active={isFromPro} watermarkLabel={proWatermarkLabel} />
+        <div className="loading">Loading...</div>
+      </>
+    );
+  }
 
   const handleWhatsApp = () => {
     const text = `Hello, I am interested in Item No: #${item.itemNumber} from ${settings.siteTitle || 'The Thushi'}.\n\nName: ${item.name}\nWeight: ${item.weightRange}`;
@@ -89,6 +118,7 @@ const ItemDetail = () => {
 
   return (
     <div className="item-detail-container animate-fade-in">
+      <ScreenshotProtection active={isProProtected} watermarkLabel={proWatermarkLabel} />
       <button className="back-btn" onClick={() => navigate(-1)}>
         <ArrowLeft size={20} /> Back to Catalog
       </button>
@@ -203,7 +233,9 @@ const ItemDetail = () => {
           <button className="close-zoom" onClick={(e) => { e.stopPropagation(); setIsZoomed(false); }}>
             <X size={32} />
           </button>
-          <img src={mainImage} alt={item.name} className="zoomed-image" onClick={(e) => e.stopPropagation()} />
+          <div onClick={(e) => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <img src={mainImage} alt={item.name} className="zoomed-image" />
+          </div>
         </div>
       )}
     </div>
